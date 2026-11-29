@@ -145,7 +145,7 @@ meta = {"source": "local-hip", "backend": "hip", "version": setup.source_version
         "vision": "none", "lib_dirs": libs, "src": setup.source_hash(setup.ENGINE_SOURCES),
         "vision_src": setup.source_hash(setup.VISION_SOURCES)}
 if os.environ.get("BUILD_VISION", "1") == "1":
-    setup.cmake_build(setup.ROOT.parent / "tools" / "vision", setup.ROOT / "build-vision", "strata-vision",
+    setup.cmake_build(setup.ROOT / "tools" / "vision", setup.ROOT / "build-vision", "strata-vision",
         [f"-DLLAMA_DIR={llama}", "-DSTRATA_VISION_CUDA=OFF"], None, "")
     shutil.copy2(setup.ROOT / "build-vision" / "bin" / setup.VEXE, eng / setup.VEXE)
     meta["vision"] = "cpu"
