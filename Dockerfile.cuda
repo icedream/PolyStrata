@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# PolyStrata on NVIDIA: the CUDA build. Upstream ships no CUDA Dockerfile at v0.2.20-poly.6 (only
-# Dockerfile.rocm), so this file is ours.
+# PolyStrata on NVIDIA: the CUDA build. Upstream ships no CUDA Dockerfile (only Dockerfile.rocm),
+# so this file is ours.
 #
 # Two stages, because the card this runs on (RTX 2060, 6 GB) is on a node with a few GB free: the
 # CUDA toolkit is only needed to compile strata-poly, and the runtime stage carries no compiler.
@@ -15,8 +15,11 @@
 
 ARG UBUNTU_VERSION=24.04
 ARG CUDA_VERSION=12.8.1
+# Both stages take their base from the same registry, which has to carry the `docker.io/` path
+# segment when it is a pull-through mirror.
+ARG IMAGE_REGISTRY=docker.io
 
-FROM docker.io/nvidia/cuda:${CUDA_VERSION}-devel-ubuntu${UBUNTU_VERSION} AS build
+FROM ${IMAGE_REGISTRY}/nvidia/cuda:${CUDA_VERSION}-devel-ubuntu${UBUNTU_VERSION} AS build
 
 ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 LANG=C.UTF-8
 
@@ -29,6 +32,8 @@ WORKDIR /opt/strata
 COPY . .
 
 ARG CUDA_ARCHITECTURES=75
+# re-declared from the global scope so the engine's BUILD.json records the toolkit it was made with
+ARG CUDA_VERSION
 
 # 0.2.20 moved setup.py and the requirements under terminal/, so the build runs there: setup.ROOT is
 # terminal/ and engine_src() resolves the cmake tree at /opt/strata/engine. STRATA_BUILD_POLY
@@ -99,7 +104,7 @@ PYEOF
 
 RUN rm -rf terminal/build-cuda
 
-FROM docker.io/nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu${UBUNTU_VERSION}
+FROM ${IMAGE_REGISTRY}/nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu${UBUNTU_VERSION}
 
 LABEL org.opencontainers.image.title="PolyStrata (CUDA)" \
       org.opencontainers.image.source="https://github.com/simplexai-labs/PolyStrata"
