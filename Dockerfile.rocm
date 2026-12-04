@@ -70,6 +70,8 @@ COPY . .
 # Narrow to one for a faster build or add your own (e.g. gfx1030).
 ARG HIP_ARCHITECTURES=gfx1100;gfx1101;gfx1200;gfx1201
 ARG BUILD_VISION=1
+# compile parallelism; unset means one job per reported core
+ARG STRATA_BUILD_JOBS
 
 # fail the build early if the base image ever lacks what setup.py's rocm_root()
 # needs to accept a system ROCm (hipcc, libhipblas, hip-lang dev files)
@@ -95,6 +97,11 @@ WORKDIR /opt/strata/terminal
 RUN /opt/strata/.venv/bin/python - <<'PYEOF'
 import json, os, pathlib, shutil
 import setup
+
+# The build host also runs the engine: a container CPU quota does not change what os.cpu_count()
+# reports, so setup.cmake_build would start one compiler per host core. STRATA_BUILD_JOBS caps it.
+if os.environ.get("STRATA_BUILD_JOBS"):
+    os.cpu_count = lambda: 2 * int(os.environ["STRATA_BUILD_JOBS"])
 
 
 # Target all maintainer- and community-validated archs for a fat build by default.
