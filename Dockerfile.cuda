@@ -44,7 +44,7 @@ RUN python3 -m venv .venv \
 
 WORKDIR /opt/strata/terminal
 RUN CUDA_ARCHITECTURES="$CUDA_ARCHITECTURES" /opt/strata/.venv/bin/python - <<'PYEOF'
-import json, os, shutil
+import json, os, pathlib, shutil
 import setup
 
 src = setup.engine_src()
@@ -80,10 +80,11 @@ meta = {"source": "local", "version": setup.source_version(), "archs": archs,
         "src": setup.source_hash(setup.ENGINE_SOURCES), "vision": "none", "vision_src": None}
 (eng / "BUILD.json").write_text(json.dumps(meta, indent=1))
 
-# The engine component package PolyStrata's setup looks for (.local/share/polystrata/components/engine/
-# <folder>): a manifest with every file's size and SHA-256, an entrypoint, and no signature (their
-# verifier is a hook, and an unsigned package loads unless STRATA_REQUIRE_SIGNED_COMPONENTS=1).
-comp = setup.ROOT / ".local" / "share" / "polystrata" / "components" / "engine" / f"{setup.source_version()}-linux-x86_64-cuda"
+# The engine component package PolyStrata's setup looks for: a manifest with every file's size and
+# SHA-256, an entrypoint, and no signature (their verifier is a hook, and an unsigned package loads
+# unless STRATA_REQUIRE_SIGNED_COMPONENTS=1). The folder is under the data dir the runtime stage sets
+# with XDG_DATA_HOME, not under setup.ROOT, so the app finds it whatever HOME the container runs with.
+comp = pathlib.Path("/opt/strata/.local/share/polystrata/components/engine") / f"{setup.source_version()}-linux-x86_64-cuda"
 comp.mkdir(parents=True, exist_ok=True)
 shutil.copy2(setup.ROOT / "build-cuda" / setup.EXE, comp / setup.EXE)
 shutil.copy2(setup.ROOT / "build-cuda" / setup.POLY_EXE, comp / setup.POLY_EXE)
@@ -115,6 +116,7 @@ LABEL org.opencontainers.image.title="PolyStrata (CUDA)" \
 ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 LANG=C.UTF-8 STRATA_EXECV=1 BACKEND=cuda \
     PYTHONPATH=/opt/strata/terminal \
     STRATA_PYTHON=/opt/strata/.venv/bin/python3 \
+    XDG_DATA_HOME=/opt/strata/.local/share \
     PATH=/opt/strata/.venv/bin:$PATH
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
